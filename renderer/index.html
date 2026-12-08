@@ -30,6 +30,10 @@
   </header>
 
   <main class="scroll" id="main">
+    <div class="update-bar" id="update-bar" hidden>
+      <span id="update-text"></span>
+      <button class="btn btn-sm btn-acc" id="btn-update" hidden>지금 적용</button>
+    </div>
     <div class="issues" id="issues"></div>
 
     <section class="metrics" id="metrics">
@@ -105,7 +109,7 @@
         <button class="btn btn-acc btn-block" type="submit" id="btn-save">저장하고 연결</button>
       </div>
       <div class="form-foot">
-        <span class="muted" id="version"></span>
+        <span class="muted"><span id="version"></span> <button class="link" type="button" id="btn-check-update">업데이트 확인</button></span>
         <button class="btn btn-sm btn-danger" type="button" id="btn-quit">앱 종료</button>
       </div>
     </form>

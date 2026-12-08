@@ -106,6 +106,10 @@ function render(s) {
   pill.className = 'pill ' + level;
   $('pill-text').textContent = label;
   $('btn-pin').classList.toggle('on', !!s.pinned);
+  const u = s.update || {};
+  $('update-bar').hidden = !(u.phase === 'downloading' || u.phase === 'ready');
+  $('update-text').textContent = u.phase === 'ready' ? `새 버전 v${u.version} 준비됨` : `새 버전 v${u.version} 받는 중 ${u.percent}%`;
+  $('btn-update').hidden = u.phase !== 'ready';
 
   // 문제 목록
   const issues = $('issues');
@@ -311,6 +315,8 @@ $('btn-backup-run').onclick = async () => {
 };
 $('btn-logs-reload').onclick = loadLogs;
 $('btn-quit').onclick = () => api.quit();
+$('btn-update').onclick = () => { $('btn-update').disabled = true; $('btn-update').textContent = '적용 중…'; api.installUpdate(); };
+$('btn-check-update').onclick = () => { api.checkUpdate(); toast('업데이트를 확인합니다'); };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     const open = [...document.querySelectorAll('.sheet')].find((s) => !s.hidden);

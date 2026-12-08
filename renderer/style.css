@@ -161,3 +161,5 @@ main.nodata .metrics, main.nodata .card { display: none; }
 
 .toast { position: absolute; left: 12px; right: 12px; bottom: 60px; padding: 9px 12px; border-radius: 8px; background: #20202b; color: var(--t-main); font-size: 12.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); z-index: 20; }
 .toast.err { background: #3a1716; color: #ffb4b1; }
+
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 200, 170, .1); color: var(--acc); font-size: 12.5px; font-weight: 600; }

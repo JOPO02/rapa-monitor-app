@@ -183,6 +183,9 @@ function buildTrayMenu() {
     { label: '윈도우 시작 시 자동 실행', type: 'checkbox', checked: getAutoStart(), click: (mi) => setAutoStart(mi.checked) },
     { label: '알림 받기', type: 'checkbox', checked: !!config.notify, click: (mi) => { config.notify = mi.checked; saveConfig(); pushToPopup(); } },
     { type: 'separator' },
+    update.phase === 'ready'
+      ? { label: `재시작해서 v${update.version} 설치`, click: () => installUpdate() }
+      : { label: update.phase === 'downloading' ? `v${update.version} 받는 중 ${update.percent}%` : '업데이트 확인', enabled: update.phase !== 'downloading', click: () => checkUpdates(true) },
     { label: `버전 ${app.getVersion()}`, enabled: false },
     { label: '종료', click: () => { app.isQuitting = true; app.quit(); } },
   ]);
@@ -228,6 +231,7 @@ function positionPopup() {
   popup.setPosition(x, y, false);
 }
 function showPopup() {
+  maybeCheckUpdates();
   if (!popup) createPopup();
   positionPopup();
   popup.show();
@@ -250,6 +254,7 @@ function publicState() {
     config: { host: config.host, port: config.port, sshUser: config.sshUser, vncPort: config.vncPort, notify: config.notify, hasToken: !!config.token, tempWarn: config.tempWarn, diskWarn: config.diskWarn, memWarn: config.memWarn },
     autoStart: getAutoStart(),
     version: app.getVersion(),
+    update,
     pinned,
     pollMs: POLL_MS,
   };
@@ -362,7 +367,55 @@ ipcMain.handle('open-remote', () => { popup && !pinned && popup.hide(); openRemo
 ipcMain.handle('open-url', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.handle('set-pinned', (_e, on) => { pinned = !!on; return pinned; });
 ipcMain.handle('hide', () => popup && popup.hide());
+ipcMain.handle('install-update', () => installUpdate());
+ipcMain.handle('check-update', () => checkUpdates(true));
 ipcMain.handle('quit', () => { app.isQuitting = true; app.quit(); });
+
+// ─── 자동 업데이트 ───
+// 켤 때 + 1시간마다 + 팝업을 열 때(30분 간격) 확인. 받는 중/준비됨은 팝업 상단과 트레이 메뉴에 표시.
+let update = { phase: 'idle', version: null, percent: 0, manual: false };
+let lastUpdateCheck = 0;
+function setUpdate(patch) { update = { ...update, ...patch }; pushToPopup(); }
+function checkUpdates(manual = false) {
+  if (!app.isPackaged) { if (manual) notify(APP_NAME, '개발 모드에서는 업데이트를 확인하지 않습니다'); return; }
+  if (update.phase === 'downloading' || update.phase === 'ready') {
+    if (manual) notify(APP_NAME, update.phase === 'ready' ? `새 버전 ${update.version} 준비됨 — 팝업에서 바로 적용할 수 있습니다` : `새 버전 ${update.version} 받는 중 (${update.percent}%)`);
+    return;
+  }
+  lastUpdateCheck = Date.now();
+  setUpdate({ phase: 'checking', manual });
+  autoUpdater.checkForUpdates().catch((e) => setUpdate({ phase: 'error', error: String(e && e.message || e) }));
+}
+function maybeCheckUpdates() { if (Date.now() - lastUpdateCheck > 30 * 60 * 1000) checkUpdates(false); }
+function installUpdate() {
+  if (update.phase !== 'ready') return;
+  app.isQuitting = true;
+  autoUpdater.quitAndInstall(true, true);   // 조용히 설치 후 다시 실행
+}
+function setupUpdater() {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (info) => {
+    setUpdate({ phase: 'downloading', version: info.version, percent: 0 });
+    notify(APP_NAME, `새 버전 ${info.version} 을 받는 중입니다`);
+  });
+  autoUpdater.on('download-progress', (p) => setUpdate({ percent: Math.round(p.percent || 0) }));
+  autoUpdater.on('update-downloaded', (info) => {
+    setUpdate({ phase: 'ready', version: info.version, percent: 100 });
+    notify(APP_NAME, `새 버전 ${info.version} 준비됨 — 눌러서 팝업에서 바로 적용하세요`);
+  });
+  autoUpdater.on('update-not-available', () => {
+    if (update.manual) notify(APP_NAME, `최신 버전입니다 (v${app.getVersion()})`);
+    setUpdate({ phase: 'none' });
+  });
+  autoUpdater.on('error', (e) => {
+    console.error('[updater]', e && e.message);
+    if (update.manual) notify(APP_NAME, '업데이트 확인 실패: ' + (e && e.message || e));
+    setUpdate({ phase: 'error' });
+  });
+  checkUpdates(false);
+  setInterval(() => checkUpdates(false), 3600 * 1000);
+}
 
 // ─── QA: RAPA_QA_SHOT=폴더 이면 화면 몇 장 찍고 종료 (개발용) ───
 async function qaShots(dir) {
@@ -392,12 +445,5 @@ app.whenReady().then(() => {
   const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin;
   if (!config.token || !hidden) popup.once('ready-to-show', () => showPopup());
   if (process.env.RAPA_QA_SHOT) qaShots(process.env.RAPA_QA_SHOT);
-  if (app.isPackaged) {
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.on('update-downloaded', (info) => notify(APP_NAME, `새 버전 ${info.version} 준비됨 — 앱을 종료하면 설치됩니다`));
-    autoUpdater.on('error', (e) => console.error('[updater]', e && e.message));
-    autoUpdater.checkForUpdates().catch(() => {});
-    setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 6 * 3600 * 1000);
-  }
+  setupUpdater();
 });

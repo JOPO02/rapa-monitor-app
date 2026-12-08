@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('rapa', {
   openUrl: (u) => ipcRenderer.invoke('open-url', u),
   setPinned: (on) => ipcRenderer.invoke('set-pinned', on),
   hide: () => ipcRenderer.invoke('hide'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
   quit: () => ipcRenderer.invoke('quit'),
   onState: (cb) => ipcRenderer.on('state', (_e, s) => cb(s)),
 });
