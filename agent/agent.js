@@ -11,7 +11,7 @@ const { execFile } = require('child_process');
 const PORT = Number(process.env.PORT || 7070);
 const HOST = process.env.HOST || '0.0.0.0';
 const TOKEN_FILE = path.join(__dirname, 'token');
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 // 감시 대상. restart: 트레이 앱에서 재시작 허용 여부 / http: 로컬 헬스체크 주소
 const SERVICES = [
@@ -24,6 +24,8 @@ const SERVICES = [
   { unit: 'docker', label: 'Docker', restart: false },
   { unit: 'tailscaled', label: 'Tailscale', restart: false },   // 재시작하면 이 연결이 끊김
   { unit: 'fail2ban', label: 'fail2ban', restart: true },
+  { unit: 'rapa-vnc', label: '원격 화면 (wayvnc)', restart: true },
+  { unit: 'rapa-novnc', label: '원격 화면 게이트웨이', restart: true, http: 'http://127.0.0.1:6080/vnc.html' },
 ];
 const BACKUP_UNIT = 'jopo-backup';
 const BACKUP_LOG = path.join(os.homedir(), '_backups', 'backup.log');

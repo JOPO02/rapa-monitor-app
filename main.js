@@ -28,6 +28,7 @@ const DEFAULTS = {
   tempWarn: 75,
   diskWarn: 90,
   memWarn: 90,
+  vncPort: 6080,
 };
 let config = { ...DEFAULTS };
 function loadConfig() {
@@ -173,6 +174,7 @@ function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: '열기', click: () => showPopup() },
     { label: '지금 새로고침', click: () => poll() },
+    { label: '원격 화면', click: () => openRemote() },
     { label: 'SSH 열기', click: () => openSsh() },
     { type: 'separator' },
     { label: 'jopo.kr 열기', click: () => shell.openExternal('https://jopo.kr') },
@@ -190,6 +192,7 @@ function createTray() {
   tray.setToolTip(APP_NAME);
   tray.on('click', () => togglePopup());
   tray.on('right-click', () => tray.popUpContextMenu(buildTrayMenu()));
+  tray.on('double-click', () => openRemote());
 }
 
 // ─── 팝업 창 ───
@@ -244,7 +247,7 @@ function pushToPopup() {
 function publicState() {
   return {
     ...latest,
-    config: { host: config.host, port: config.port, sshUser: config.sshUser, notify: config.notify, hasToken: !!config.token, tempWarn: config.tempWarn, diskWarn: config.diskWarn, memWarn: config.memWarn },
+    config: { host: config.host, port: config.port, sshUser: config.sshUser, vncPort: config.vncPort, notify: config.notify, hasToken: !!config.token, tempWarn: config.tempWarn, diskWarn: config.diskWarn, memWarn: config.memWarn },
     autoStart: getAutoStart(),
     version: app.getVersion(),
     pinned,
@@ -259,6 +262,56 @@ function getAutoStart() {
 function setAutoStart(on) {
   try { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); } catch (e) { console.error('[autostart]', e); }
   pushToPopup();
+}
+
+// ─── 원격 화면 (라파 noVNC :6080, 에이전트 토큰으로 인증) ───
+const VNC_STATE_FILE = path.join(app.getPath('userData'), 'vnc-window.json');
+let vncWin = null;
+function vncUrl() {
+  const q = new URLSearchParams({
+    autoconnect: '1', resize: 'scale', reconnect: '1', reconnect_delay: '2000', show_dot: '1',
+    path: 'websockify?token=' + config.token,
+  });
+  return `http://${config.host}:${config.vncPort}/vnc.html?${q}`;
+}
+function openRemote() {
+  if (!config.token) { showPopup(); return; }
+  if (vncWin && !vncWin.isDestroyed()) {
+    if (vncWin.isMinimized()) vncWin.restore();
+    vncWin.show(); vncWin.focus();
+    return;
+  }
+  let b = {};
+  try { b = JSON.parse(fs.readFileSync(VNC_STATE_FILE, 'utf8')); } catch (e) { /* 기본 크기 */ }
+  vncWin = new BrowserWindow({
+    width: b.width || 1280, height: b.height || 760,
+    ...(Number.isFinite(b.x) ? { x: b.x, y: b.y } : {}),
+    minWidth: 480, minHeight: 300,
+    title: '라파 원격 화면', backgroundColor: '#08080c',
+    icon: path.join(__dirname, 'assets', 'icon.png'),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  vncWin.setMenu(null);   // Ctrl+W·Alt 등 단축키가 원격 화면으로 가도록
+  if (b.maximized) vncWin.maximize();
+  vncWin.loadURL(vncUrl());
+  vncWin.on('page-title-updated', (e) => { e.preventDefault(); });
+  vncWin.webContents.on('did-fail-load', (_e, code, desc) => {
+    if (code === -3) return;   // 중단(재시도 등)
+    vncWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(
+      `<body style="background:#08080c;color:#c0c0cc;font:14px 'Malgun Gothic',sans-serif;display:grid;place-items:center;height:90vh;margin:0">
+       <div style="text-align:center"><div style="font-size:16px;color:#f5f5f8;margin-bottom:8px">원격 화면에 연결할 수 없습니다</div>
+       ${config.host}:${config.vncPort} (${desc})<br>라파의 rapa-novnc 서비스와 Tailscale 연결을 확인하세요.</div></body>`));
+  });
+  vncWin.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  const save = () => {
+    try {
+      if (!vncWin || vncWin.isDestroyed() || vncWin.isMinimized()) return;
+      const nb = vncWin.getNormalBounds();
+      fs.writeFileSync(VNC_STATE_FILE, JSON.stringify({ ...nb, maximized: vncWin.isMaximized() }));
+    } catch (e) { /* 무시 */ }
+  };
+  vncWin.on('close', save);
+  vncWin.on('closed', () => { vncWin = null; });
 }
 
 // ─── SSH ───
@@ -295,6 +348,7 @@ ipcMain.handle('save-settings', async (_e, s) => {
   if (Number.isInteger(+s.port) && +s.port > 0 && +s.port < 65536) config.port = +s.port;
   if (typeof s.token === 'string' && s.token.trim()) config.token = s.token.trim();
   if (typeof s.sshUser === 'string' && s.sshUser.trim()) config.sshUser = s.sshUser.trim();
+  if (Number.isInteger(+s.vncPort) && +s.vncPort > 0 && +s.vncPort < 65536) config.vncPort = +s.vncPort;
   for (const k of ['tempWarn', 'diskWarn', 'memWarn']) if (Number.isFinite(+s[k]) && +s[k] > 0) config[k] = +s[k];
   if (typeof s.notify === 'boolean') config.notify = s.notify;
   saveConfig();
@@ -304,6 +358,7 @@ ipcMain.handle('save-settings', async (_e, s) => {
   return publicState();
 });
 ipcMain.handle('open-ssh', () => openSsh());
+ipcMain.handle('open-remote', () => { popup && !pinned && popup.hide(); openRemote(); });
 ipcMain.handle('open-url', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.handle('set-pinned', (_e, on) => { pinned = !!on; return pinned; });
 ipcMain.handle('hide', () => popup && popup.hide());
@@ -320,6 +375,7 @@ async function qaShots(dir) {
   for (const [name, code] of Object.entries(js)) {
     await popup.webContents.executeJavaScript(code); await wait(1500); await shot(name);
   }
+  if (vncWin) { await wait(5000); fs.writeFileSync(path.join(dir, 'remote.png'), (await vncWin.webContents.capturePage()).toPNG()); }
   app.isQuitting = true; app.quit();
 }
 

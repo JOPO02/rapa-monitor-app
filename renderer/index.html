@@ -60,7 +60,8 @@
   </main>
 
   <footer class="bottom">
-    <button class="btn btn-acc" id="btn-ssh">SSH 열기</button>
+    <button class="btn btn-acc" id="btn-remote">원격 화면</button>
+    <button class="btn btn-outline" id="btn-ssh">SSH</button>
     <button class="btn btn-ghost" id="btn-site">jopo.kr</button>
     <span class="updated" id="updated"></span>
   </footer>
@@ -89,7 +90,10 @@
         <label class="form-group w80"><span class="form-label">포트</span><input class="input" name="port" inputmode="numeric"></label>
       </div>
       <label class="form-group"><span class="form-label">토큰</span><input class="input" name="token" type="password" spellcheck="false" placeholder="바꾸지 않으려면 비워 두세요"></label>
-      <label class="form-group"><span class="form-label">SSH 사용자</span><input class="input" name="sshUser" spellcheck="false"></label>
+      <div class="form-row">
+        <label class="form-group grow"><span class="form-label">SSH 사용자</span><input class="input" name="sshUser" spellcheck="false"></label>
+        <label class="form-group w80"><span class="form-label">원격 포트</span><input class="input" name="vncPort" inputmode="numeric"></label>
+      </div>
       <div class="form-row">
         <label class="form-group"><span class="form-label">온도 경고 (°C)</span><input class="input" name="tempWarn" inputmode="numeric"></label>
         <label class="form-group"><span class="form-label">디스크 경고 (%)</span><input class="input" name="diskWarn" inputmode="numeric"></label>

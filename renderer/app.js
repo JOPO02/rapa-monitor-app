@@ -263,7 +263,7 @@ async function loadLogs() {
 function openSettings() {
   const f = $('settings-form');
   const c = state.config;
-  f.host.value = c.host; f.port.value = c.port; f.token.value = ''; f.sshUser.value = c.sshUser;
+  f.host.value = c.host; f.port.value = c.port; f.token.value = ''; f.sshUser.value = c.sshUser; f.vncPort.value = c.vncPort;
   f.tempWarn.value = c.tempWarn; f.diskWarn.value = c.diskWarn; f.memWarn.value = c.memWarn;
   f.notify.checked = !!c.notify; f.autoStart.checked = !!state.autoStart;
   f.token.placeholder = c.hasToken ? '바꾸지 않으려면 비워 두세요' : '여기에 토큰 붙여넣기';
@@ -278,7 +278,7 @@ $('settings-form').addEventListener('submit', async (e) => {
   const btn = $('btn-save');
   btn.disabled = true; btn.textContent = '연결 확인 중…';
   const s = await api.saveSettings({
-    host: f.host.value, port: f.port.value, token: f.token.value, sshUser: f.sshUser.value,
+    host: f.host.value, port: f.port.value, token: f.token.value, sshUser: f.sshUser.value, vncPort: f.vncPort.value,
     tempWarn: f.tempWarn.value, diskWarn: f.diskWarn.value, memWarn: f.memWarn.value,
     notify: f.notify.checked, autoStart: f.autoStart.checked,
   });
@@ -299,6 +299,7 @@ $('btn-refresh').onclick = async () => {
 };
 $('btn-pin').onclick = async () => { const on = await api.setPinned(!state.pinned); state.pinned = on; $('btn-pin').classList.toggle('on', on); };
 $('btn-ssh').onclick = () => api.openSsh();
+$('btn-remote').onclick = () => api.openRemote();
 $('btn-site').onclick = () => api.openUrl('https://jopo.kr');
 $('btn-backup-log').onclick = () => openLogs('jopo-backup', '백업');
 $('btn-backup-run').onclick = async () => {
