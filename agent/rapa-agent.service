@@ -1,0 +1,16 @@
+[Unit]
+Description=라파 관제 에이전트 (윈도우 트레이 앱용 상태 API, :7070)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jopo
+WorkingDirectory=/home/jopo/rapa-agent
+ExecStart=/usr/bin/node /home/jopo/rapa-agent/agent.js
+Restart=always
+RestartSec=5
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,34 @@
+{
+  "name": "rapa-monitor-app",
+  "version": "1.0.0",
+  "description": "라파 모니터 — 라즈베리파이 홈서버 상태를 윈도우 트레이에서 보는 앱",
+  "main": "main.js",
+  "author": "JOPO",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/make-icons.js",
+    "build:win": "electron-builder --win nsis --publish never"
+  },
+  "build": {
+    "appId": "kr.jopo.rapa-monitor",
+    "productName": "RapaMonitor",
+    "files": ["main.js", "preload.js", "renderer/**/*", "assets/**/*"],
+    "directories": { "output": "dist" },
+    "publish": { "provider": "github", "owner": "JOPO02", "repo": "rapa-monitor-app" },
+    "win": { "target": "nsis", "icon": "assets/icon.png" },
+    "nsis": {
+      "artifactName": "RapaMonitor-Setup-${version}.${ext}",
+      "shortcutName": "라파 모니터",
+      "oneClick": true,
+      "runAfterFinish": true
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^42.0.1",
+    "electron-builder": "^26.8.1"
+  }
+}

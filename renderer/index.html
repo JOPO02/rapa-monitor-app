@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+<title>라파 모니터</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="top-left">
+      <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">연결 중</span></span>
+      <div class="host">
+        <div class="host-name" id="host-name">raspberrypi</div>
+        <div class="host-sub" id="host-sub">-</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <button class="icon-btn" id="btn-pin" title="고정 (포커스를 잃어도 닫지 않음)">
+        <svg viewBox="0 0 16 16"><path d="M9.8 1.5l4.7 4.7-1.4.6-2.3 2.3.3 3.2-1.4 1.4-2.8-2.8-3.4 3.4-.9-.9 3.4-3.4-2.8-2.8 1.4-1.4 3.2.3 2.3-2.3z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-refresh" title="새로고침">
+        <svg viewBox="0 0 16 16"><path d="M13.6 6.5A5.8 5.8 0 1 0 13.8 9h-1.6a4.2 4.2 0 1 1-.6-4.3L9.5 6.5h4.1V2.4l-1.3 1.3"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-settings" title="설정">
+        <svg viewBox="0 0 16 16"><path d="M8 5.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zm6 3.6V7.1l-1.7-.4-.4-1 .9-1.5-1.3-1.3-1.5.9-1-.4L8.9 1.7H7.1l-.4 1.7-1 .4-1.5-.9-1.3 1.3.9 1.5-.4 1-1.7.4v1.8l1.7.4.4 1-.9 1.5 1.3 1.3 1.5-.9 1 .4.4 1.7h1.8l.4-1.7 1-.4 1.5.9 1.3-1.3-.9-1.5.4-1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="scroll" id="main">
+    <div class="issues" id="issues"></div>
+
+    <section class="metrics" id="metrics">
+      <div class="metric" id="m-cpu"><div class="m-label">CPU</div><div class="m-val">-</div><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></div>
+      <div class="metric" id="m-temp"><div class="m-label">온도</div><div class="m-val">-</div><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></div>
+      <div class="metric" id="m-mem"><div class="m-label">메모리</div><div class="m-val">-</div><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></div>
+      <div class="metric" id="m-disk"><div class="m-label">디스크</div><div class="m-val">-</div><div class="bar"><span></span></div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>백업</h3><span class="badge" id="backup-badge">-</span></div>
+      <div class="kv" id="backup-kv"></div>
+      <div class="row-actions">
+        <button class="btn btn-sm btn-outline" id="btn-backup-log">로그</button>
+        <button class="btn btn-sm btn-outline" id="btn-backup-run">지금 백업</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>서비스</h3><span class="muted" id="svc-count"></span></div>
+      <div id="services"></div>
+    </section>
+
+    <section class="card" id="docker-card">
+      <div class="card-head"><h3>Docker</h3></div>
+      <div id="docker"></div>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <button class="btn btn-acc" id="btn-ssh">SSH 열기</button>
+    <button class="btn btn-ghost" id="btn-site">jopo.kr</button>
+    <span class="updated" id="updated"></span>
+  </footer>
+
+  <!-- 로그 -->
+  <div class="sheet" id="sheet-logs" hidden>
+    <div class="sheet-head">
+      <button class="icon-btn" data-close title="닫기"><svg viewBox="0 0 16 16"><path d="M10.5 2.5L5 8l5.5 5.5-1.1 1.1L2.8 8l6.6-6.6z"/></svg></button>
+      <h3 id="logs-title">로그</h3>
+      <button class="btn btn-sm btn-ghost" id="btn-logs-reload">다시 읽기</button>
+    </div>
+    <pre class="logs" id="logs-text"></pre>
+  </div>
+
+  <!-- 설정 -->
+  <div class="sheet" id="sheet-settings" hidden>
+    <div class="sheet-head">
+      <button class="icon-btn" data-close title="닫기"><svg viewBox="0 0 16 16"><path d="M10.5 2.5L5 8l5.5 5.5-1.1 1.1L2.8 8l6.6-6.6z"/></svg></button>
+      <h3>설정</h3>
+      <span></span>
+    </div>
+    <form class="settings scroll" id="settings-form">
+      <p class="help" id="setup-help">라파에서 <code>cat ~/rapa-agent/token</code> 으로 나온 값을 토큰에 붙여넣으세요.</p>
+      <div class="form-row">
+        <label class="form-group grow"><span class="form-label">라파 주소</span><input class="input" name="host" spellcheck="false"></label>
+        <label class="form-group w80"><span class="form-label">포트</span><input class="input" name="port" inputmode="numeric"></label>
+      </div>
+      <label class="form-group"><span class="form-label">토큰</span><input class="input" name="token" type="password" spellcheck="false" placeholder="바꾸지 않으려면 비워 두세요"></label>
+      <label class="form-group"><span class="form-label">SSH 사용자</span><input class="input" name="sshUser" spellcheck="false"></label>
+      <div class="form-row">
+        <label class="form-group"><span class="form-label">온도 경고 (°C)</span><input class="input" name="tempWarn" inputmode="numeric"></label>
+        <label class="form-group"><span class="form-label">디스크 경고 (%)</span><input class="input" name="diskWarn" inputmode="numeric"></label>
+        <label class="form-group"><span class="form-label">메모리 경고 (%)</span><input class="input" name="memWarn" inputmode="numeric"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="notify"><span>윈도우 알림 받기</span></label>
+      <label class="check"><input type="checkbox" name="autoStart"><span>윈도우 시작 시 자동 실행</span></label>
+      <div class="form-actions">
+        <button class="btn btn-acc btn-block" type="submit" id="btn-save">저장하고 연결</button>
+      </div>
+      <div class="form-foot">
+        <span class="muted" id="version"></span>
+        <button class="btn btn-sm btn-danger" type="button" id="btn-quit">앱 종료</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
